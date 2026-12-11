@@ -1,0 +1,38 @@
+const router = require('express').Router();
+const productController = require('../controllers/product.controller');
+const { uploadProductImages } = require('../middlewares/upload.middleware');
+const {
+    validateObjectId,
+    validateCreateProduct,
+    validateUpdateProduct,
+} = require('../middlewares/validateProduct.middleware');
+
+const requireAdmin = [];
+
+router.get('/:id', validateObjectId, productController.getProductById);
+
+router.post(
+    '/',
+    ...requireAdmin,
+    uploadProductImages,
+    validateCreateProduct,
+    productController.createProduct
+);
+
+router.put(
+    '/:id',
+    ...requireAdmin,
+    validateObjectId,
+    uploadProductImages,
+    validateUpdateProduct,
+    productController.updateProduct
+);
+
+router.delete(
+    '/:id',
+    ...requireAdmin,
+    validateObjectId,
+    productController.deleteProduct
+);
+
+module.exports = router;
