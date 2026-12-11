@@ -28,4 +28,11 @@ router.put(
     productController.updateProduct
 );
 
+router.delete(
+    '/:id',
+    ...requireAdmin,
+    validateObjectId,
+    productController.deleteProduct
+);
+
 module.exports = router;

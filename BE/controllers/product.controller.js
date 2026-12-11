@@ -1,5 +1,6 @@
 const fs = require('fs');
 const Product = require('../models/product.model');
+const Cart = require('../models/cart.model');
 
 const cleanupUploadedFiles = (files = []) => {
     for (const file of files) {
@@ -86,8 +87,32 @@ const updateProduct = async (req, res, next) => {
     }
 };
 
+const deleteProduct = async (req, res, next) => {
+    try {
+        const product = await Product.findOneAndUpdate(
+            { _id: req.params.id, isDeleted: false },
+            { isDeleted: true },
+            { new: true }
+        );
+
+        if (!product) {
+            return res.status(404).json({ message: 'Không tìm thấy sản phẩm' });
+        }
+
+        await Cart.updateMany({}, { $pull: { items: { product: product._id } } });
+
+        return res.status(200).json({
+            message: 'Xóa sản phẩm thành công',
+            data: product,
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
 module.exports = {
     getProductById,
     createProduct,
     updateProduct,
+    deleteProduct,
 };
