@@ -4,6 +4,7 @@ const { uploadProductImages } = require('../middlewares/upload.middleware');
 const {
     validateObjectId,
     validateCreateProduct,
+    validateUpdateProduct,
 } = require('../middlewares/validateProduct.middleware');
 
 const requireAdmin = [];
@@ -16,6 +17,15 @@ router.post(
     uploadProductImages,
     validateCreateProduct,
     productController.createProduct
+);
+
+router.put(
+    '/:id',
+    ...requireAdmin,
+    validateObjectId,
+    uploadProductImages,
+    validateUpdateProduct,
+    productController.updateProduct
 );
 
 module.exports = router;

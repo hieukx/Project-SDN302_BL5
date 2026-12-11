@@ -53,7 +53,41 @@ const createProduct = async (req, res, next) => {
     }
 };
 
+const updateProduct = async (req, res, next) => {
+    try {
+        const product = await Product.findOne({
+            _id: req.params.id,
+            isDeleted: false,
+        });
+
+        if (!product) {
+            cleanupUploadedFiles(req.files);
+            return res.status(404).json({ message: 'Không tìm thấy sản phẩm' });
+        }
+
+        const uploadedImages = getUploadedImagePaths(req.files);
+        const updateData = { ...req.body };
+
+        if (uploadedImages.length > 0) {
+            const bodyImages = Array.isArray(req.body.images) ? req.body.images : [];
+            updateData.images = [...bodyImages, ...uploadedImages];
+        }
+
+        Object.assign(product, updateData);
+        await product.save();
+
+        return res.status(200).json({
+            message: 'Cập nhật sản phẩm thành công',
+            data: product,
+        });
+    } catch (error) {
+        cleanupUploadedFiles(req.files);
+        return next(error);
+    }
+};
+
 module.exports = {
     getProductById,
     createProduct,
+    updateProduct,
 };
