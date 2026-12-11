@@ -1,4 +1,16 @@
+const fs = require('fs');
 const Product = require('../models/product.model');
+
+const cleanupUploadedFiles = (files = []) => {
+    for (const file of files) {
+        if (file && file.path) {
+            fs.unlink(file.path, () => {});
+        }
+    }
+};
+
+const getUploadedImagePaths = (files = []) =>
+    files.map((file) => `/uploads/products/${file.filename}`);
 
 const getProductById = async (req, res, next) => {
     try {
@@ -20,6 +32,28 @@ const getProductById = async (req, res, next) => {
     }
 };
 
+const createProduct = async (req, res, next) => {
+    try {
+        const uploadedImages = getUploadedImagePaths(req.files);
+        const bodyImages = Array.isArray(req.body.images) ? req.body.images : [];
+        const images = [...bodyImages, ...uploadedImages];
+
+        const product = await Product.create({
+            ...req.body,
+            images,
+        });
+
+        return res.status(201).json({
+            message: 'Tạo sản phẩm thành công',
+            data: product,
+        });
+    } catch (error) {
+        cleanupUploadedFiles(req.files);
+        return next(error);
+    }
+};
+
 module.exports = {
     getProductById,
+    createProduct,
 };
