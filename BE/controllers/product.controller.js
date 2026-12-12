@@ -1,6 +1,7 @@
 const fs = require("fs");
 const Product = require("../models/product.model");
 const Cart = require("../models/cart.model");
+const mongoose = require("mongoose");
 
 const cleanupUploadedFiles = (files = []) => {
   for (const file of files) {
@@ -103,9 +104,13 @@ const getProduct = async (req, res, next) => {
 
 const getProductById = async (req, res, next) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "ID sản phẩm không hợp lệ" });
+    }
+
     const product = await Product.findOne({
       _id: req.params.id,
-      isDeleted: false,
+      isDeleted: { $ne: true },
     });
 
     if (!product) {
@@ -120,7 +125,6 @@ const getProductById = async (req, res, next) => {
     return next(error);
   }
 };
-
 const createProduct = async (req, res, next) => {
   try {
     const uploadedImages = getUploadedImagePaths(req.files);
