@@ -73,7 +73,7 @@ function Login() {
                 </Button>
               </Form>
               <div className="text-center mt-3 small">
-                Chưa có tài khoản? <Link to="/register">Đăng ký</Link>
+                Chưa có tài khoản? <Link to="/register" state={location.state}>Đăng ký</Link>
               </div>
             </Card.Body>
           </Card>

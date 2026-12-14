@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Alert, Button, Card, Col, Container, Form, Row } from 'react-bootstrap';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { registerApi } from '../api/authApi';
 import { useAuth } from '../context/AuthContext';
 
 function Register() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [form, setForm] = useState({
     name: '',
@@ -43,9 +44,9 @@ function Register() {
       const token = res.data?.token || res.token;
       if (user && token) {
         login(user, token);
-        navigate('/', { replace: true });
+        navigate(location.state?.from || '/', { replace: true });
       } else {
-        navigate('/login', { replace: true });
+        navigate('/login', { replace: true, state: location.state });
       }
     } catch (err) {
       setError(err.response?.data?.message || 'Đăng ký thất bại.');
@@ -108,7 +109,7 @@ function Register() {
                 </Button>
               </Form>
               <div className="text-center mt-3 small">
-                Đã có tài khoản? <Link to="/login">Đăng nhập</Link>
+                Đã có tài khoản? <Link to="/login" state={location.state}>Đăng nhập</Link>
               </div>
             </Card.Body>
           </Card>

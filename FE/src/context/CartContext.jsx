@@ -1,89 +1,88 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { addCartItem, deleteCartItem, getCart, updateCartItem } from '../api/cartApi';
+import { useAuth } from './AuthContext';
 
 const CartContext = createContext(null);
+const emptyCart = { items: [], loading: true, error: '' };
 
 export function CartProvider({ children }) {
-  const [cartItems, setCartItems] = useState(() => {
-    try {
-      const saved = localStorage.getItem('cartItems');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const { user, token } = useAuth();
+  const canUseCart = Boolean(token && user?.role === 'user');
+  const [cart, setCart] = useState(emptyCart);
+  const [attempt, setAttempt] = useState(0);
+  const [savingToken, setSavingToken] = useState(null);
+  const pending = useRef(null);
 
   useEffect(() => {
-    localStorage.setItem('cartItems', JSON.stringify(cartItems));
-  }, [cartItems]);
+    if (!canUseCart) {
+      setCart(emptyCart);
+      return;
+    }
 
-  const addToCart = (product, quantity = 1, selectedSize = '', selectedColor = '') => {
-    setCartItems((prev) => {
-      const existingIndex = prev.findIndex(
-        (item) =>
-          item.productId === product._id &&
-          item.size === selectedSize &&
-          item.color === selectedColor
-      );
-
-      if (existingIndex > -1) {
-        const updated = [...prev];
-        updated[existingIndex] = {
-          ...updated[existingIndex],
-          quantity: updated[existingIndex].quantity + quantity,
-        };
-        return updated;
+    const controller = new AbortController();
+    setCart({ ...emptyCart, token });
+    getCart(controller.signal).then(
+      (items) => {
+        if (!controller.signal.aborted) setCart({ token, items, loading: false, error: '' });
+      },
+      (error) => {
+        if (!controller.signal.aborted) {
+          setCart({
+            token,
+            items: [],
+            loading: false,
+            error: error.response?.data?.message || 'Không thể tải giỏ hàng.',
+          });
+        }
       }
-
-      return [
-        ...prev,
-        {
-          productId: product._id,
-          name: product.name,
-          price: product.price,
-          image: product.images?.[0] || '',
-          size: selectedSize,
-          color: selectedColor,
-          stock: product.stock ?? 0,
-          quantity,
-        },
-      ];
-    });
-  };
-
-  const updateQuantity = (productId, size = '', color = '', quantity = 1) => {
-    setCartItems((prev) =>
-      prev.map((item) =>
-        item.productId === productId && item.size === size && item.color === color
-          ? { ...item, quantity: Math.max(1, quantity) }
-          : item
-      )
     );
-  };
+    return () => controller.abort();
+  }, [canUseCart, token, attempt]);
 
-  const removeFromCart = (productId, size = '', color = '') => {
-    setCartItems((prev) =>
-      prev.filter(
-        (item) =>
-          !(item.productId === productId && item.size === size && item.color === color)
-      )
-    );
-  };
+  const currentCart = canUseCart && cart.token === token ? cart : emptyCart;
+  const loading = canUseCart && currentCart.loading;
+  const saving = canUseCart && savingToken === token;
 
-  const clearCart = () => setCartItems([]);
+  async function changeCart(request) {
+    if (!canUseCart || loading || pending.current === token) {
+      throw new Error('Vui lòng chờ giỏ hàng tải xong rồi thử lại.');
+    }
 
-  const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-  const totalPrice = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    pending.current = token;
+    setSavingToken(token);
+    try {
+      const items = await request();
+      setCart((current) =>
+        current.token === token ? { token, items, loading: false, error: '' } : current
+      );
+    } finally {
+      if (pending.current === token) {
+        pending.current = null;
+        setSavingToken(null);
+      }
+    }
+  }
+
+  const { items, error } = currentCart;
+  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
+  const totalPrice = items.reduce((sum, item) => sum + (item.product?.price ?? 0) * item.quantity, 0);
 
   return (
     <CartContext.Provider
       value={{
-        cartItems,
+        items,
         totalItems,
         totalPrice,
-        addToCart,
-        updateQuantity,
-        removeFromCart,
-        clearCart,
+        loading,
+        saving,
+        error,
+        canUseCart,
+        reloadCart: () => setAttempt((previous) => previous + 1),
+        addToCart: (productId, quantity, size, color) =>
+          changeCart(() => addCartItem(productId, quantity, size, color)),
+        updateQuantity: (itemId, quantity) =>
+          changeCart(() => updateCartItem(itemId, quantity)),
+        removeFromCart: (itemId) => changeCart(() => deleteCartItem(itemId)),
       }}
     >
       {children}
@@ -93,8 +92,6 @@ export function CartProvider({ children }) {
 
 export function useCart() {
   const context = useContext(CartContext);
-  if (!context) {
-    throw new Error('useCart must be used within a CartProvider');
-  }
+  if (!context) throw new Error('useCart must be used within a CartProvider');
   return context;
 }

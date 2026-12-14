@@ -11,8 +11,9 @@ import {
   Row,
   Spinner,
 } from 'react-bootstrap';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getProductById } from '../api/productApi';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import {
   formatPrice,
@@ -23,7 +24,9 @@ import {
 
 function ProductDetail() {
   const { id } = useParams();
-  const { addToCart } = useCart();
+  const navigate = useNavigate();
+  const { isAuthenticated, logout } = useAuth();
+  const { addToCart, canUseCart, loading: cartLoading, saving } = useCart();
 
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -34,6 +37,7 @@ function ProductDetail() {
   const [selectedColor, setSelectedColor] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [addedMessage, setAddedMessage] = useState('');
+  const [cartError, setCartError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -43,6 +47,7 @@ function ProductDetail() {
         setLoading(true);
         setError('');
         setAddedMessage('');
+        setCartError('');
         const res = await getProductById(id);
         if (active) {
           const data = res.data;
@@ -69,10 +74,33 @@ function ProductDetail() {
     };
   }, [id]);
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
     if (!product || product.stock <= 0) return;
-    addToCart(product, quantity, selectedSize, selectedColor);
-    setAddedMessage('Đã thêm sản phẩm vào giỏ hàng!');
+
+    const signIn = () => navigate('/login', { state: { from: `/products/${id}` } });
+    if (!isAuthenticated) {
+      signIn();
+      return;
+    }
+
+    setAddedMessage('');
+    setCartError('');
+    if (!canUseCart) {
+      setCartError('Giỏ hàng dành cho tài khoản khách hàng.');
+      return;
+    }
+
+    try {
+      await addToCart(product._id, quantity, selectedSize, selectedColor);
+      setAddedMessage('Đã thêm sản phẩm vào giỏ hàng.');
+    } catch (err) {
+      if (err.response?.status === 401) {
+        logout();
+        signIn();
+        return;
+      }
+      setCartError(err.response?.data?.message || err.message || 'Không thể thêm sản phẩm vào giỏ.');
+    }
   };
 
   if (loading) {
@@ -213,7 +241,7 @@ function ProductDetail() {
               value={quantity}
               disabled={product.stock <= 0}
               onChange={(e) => {
-                const val = Math.max(1, Math.min(product.stock || 1, Number(e.target.value) || 1));
+                const val = Math.max(1, Math.min(product.stock || 1, Math.trunc(Number(e.target.value)) || 1));
                 setQuantity(val);
               }}
             />
@@ -221,7 +249,13 @@ function ProductDetail() {
 
           {addedMessage && (
             <Alert variant="success" dismissible onClose={() => setAddedMessage('')}>
-              {addedMessage}
+              {addedMessage} <Alert.Link as={Link} to="/cart">Xem giỏ hàng</Alert.Link>
+            </Alert>
+          )}
+
+          {cartError && (
+            <Alert variant="danger" dismissible onClose={() => setCartError('')}>
+              {cartError}
             </Alert>
           )}
 
@@ -229,10 +263,10 @@ function ProductDetail() {
             <Button
               variant="primary"
               size="lg"
-              disabled={product.stock <= 0}
+              disabled={product.stock <= 0 || cartLoading || saving}
               onClick={handleAddToCart}
             >
-              Thêm vào giỏ hàng
+              {saving ? 'Đang cập nhật giỏ hàng…' : 'Thêm vào giỏ hàng'}
             </Button>
             <Button as={Link} to="/products" variant="outline-secondary" size="lg">
               Quay lại

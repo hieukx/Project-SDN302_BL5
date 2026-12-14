@@ -7,7 +7,7 @@ import { useCart } from '../context/CartContext';
 import { formatPrice } from '../utils/format';
 
 function Checkout() {
-  const { cartItems, totalPrice, clearCart } = useCart();
+  const { items, totalPrice, reloadCart } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -28,7 +28,7 @@ function Checkout() {
       setLoading(true);
       setError('');
       await createOrder(form);
-      clearCart();
+      reloadCart();
       navigate('/orders', { replace: true, state: { ordered: true } });
     } catch (err) {
       const data = err.response?.data;
@@ -39,7 +39,7 @@ function Checkout() {
     }
   };
 
-  if (cartItems.length === 0) {
+  if (items.length === 0) {
     return (
       <Container className="py-5">
         <Alert variant="info">
@@ -95,15 +95,16 @@ function Checkout() {
           <Card className="shadow-sm">
             <Card.Header className="bg-white fw-bold">Đơn hàng của bạn</Card.Header>
             <ListGroup variant="flush">
-              {cartItems.map((item) => (
+              {items.map((item) => (
                 <ListGroup.Item
-                  key={`${item.productId}-${item.size}-${item.color}`}
+                  key={item._id}
                   className="d-flex justify-content-between"
                 >
                   <span>
-                    {item.name} <small className="text-muted">x{item.quantity}</small>
+                    {item.product?.name ?? 'Sản phẩm đã ngừng bán'}{' '}
+                    <small className="text-muted">x{item.quantity}</small>
                   </span>
-                  <span>{formatPrice(item.price * item.quantity)}</span>
+                  <span>{formatPrice((item.product?.price ?? 0) * item.quantity)}</span>
                 </ListGroup.Item>
               ))}
               <ListGroup.Item className="d-flex justify-content-between fw-bold">
