@@ -29,7 +29,12 @@ function Login() {
         throw new Error('Phản hồi đăng nhập không hợp lệ');
       }
       login(user, token);
-      navigate(location.state?.from || (user.role === 'admin' ? '/admin/orders' : '/'), {
+      const homePath = user.role === 'admin' ? '/admin/orders' : '/';
+      const from = location.state?.from;
+      // Chỉ quay lại trang trước đó nếu tài khoản có quyền vào trang đó
+      const canReturnToFrom =
+        from && !(from.startsWith('/admin') && user.role !== 'admin');
+      navigate(canReturnToFrom ? from : homePath, {
         replace: true,
       });
     } catch (err) {

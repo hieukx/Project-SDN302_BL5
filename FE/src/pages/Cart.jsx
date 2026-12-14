@@ -139,12 +139,22 @@ function Cart() {
               })}
             </tbody>
           </Table>
-          <div className="text-end fs-5 mb-3">
-            Tổng tiền <strong className="text-danger">{formatPrice(totalPrice)}</strong>
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <Button as={Link} to="/products" variant="outline-secondary">Tiếp tục mua sắm</Button>
+            <div className="text-end">
+              <div className="fs-5 mb-2">
+                Tổng tiền <strong className="text-danger">{formatPrice(totalPrice)}</strong>
+              </div>
+              <Button as={Link} to="/checkout" variant="primary" size="lg">
+                Thanh toán
+              </Button>
+            </div>
           </div>
         </>
       )}
-      <Button as={Link} to="/products" variant="outline-secondary">Tiếp tục mua sắm</Button>
+      {items.length === 0 && (
+        <Button as={Link} to="/products" variant="outline-secondary">Tiếp tục mua sắm</Button>
+      )}
     </Container>
   );
 }
