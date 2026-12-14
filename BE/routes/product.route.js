@@ -7,7 +7,10 @@ const {
   validateUpdateProduct,
 } = require("../middlewares/validateProduct.middleware");
 
-const requireAdmin = [];
+const { requireAuth } = require("../middlewares/auth");
+const { requireAdmin: checkAdmin } = require("../middlewares/role");
+
+const requireAdmin = [requireAuth, checkAdmin];
 router.get("/", productController.getProduct);
 router.get("/:id", validateObjectId, productController.getProductById);
 
