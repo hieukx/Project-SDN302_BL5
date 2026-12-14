@@ -1,9 +1,11 @@
 import { Badge, Container, Nav, Navbar } from 'react-bootstrap';
 import { Link, NavLink } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 
 function AppNavbar() {
   const { totalItems } = useCart();
+  const { isAuthenticated, logout } = useAuth();
 
   return (
     <Navbar bg="dark" variant="dark" expand="lg" sticky="top">
@@ -22,12 +24,17 @@ function AppNavbar() {
             </Nav.Link>
           </Nav>
           <Nav>
-            <Nav.Link as={Link} to="/products" className="d-flex align-items-center gap-2">
+            <Nav.Link as={NavLink} to="/cart" className="d-flex align-items-center gap-2">
               <span>Giỏ hàng</span>
               <Badge bg="primary" pill>
                 {totalItems}
               </Badge>
             </Nav.Link>
+            {isAuthenticated ? (
+              <Nav.Link as="button" type="button" onClick={logout}>Đăng xuất</Nav.Link>
+            ) : (
+              <Nav.Link as={NavLink} to="/login">Đăng nhập</Nav.Link>
+            )}
           </Nav>
         </Navbar.Collapse>
       </Container>

@@ -20,6 +20,7 @@ const cartItemSchema = new mongoose.Schema({
         type: Number,
         required: [true, 'Quantity is required'],
         min: [1, 'Quantity must be at least 1'],
+        validate: [Number.isSafeInteger, 'Quantity must be an integer'],
         default: 1,
     },
 });

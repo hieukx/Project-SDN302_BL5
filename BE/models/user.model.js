@@ -1,4 +1,7 @@
 const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
+
+const BCRYPT_HASH_REGEX = /^\$2[aby]\$\d{2}\$.{53}$/;
 
 const userSchema = new mongoose.Schema(
     {
@@ -37,7 +40,33 @@ const userSchema = new mongoose.Schema(
     },
     {
         timestamps: true,
+        toJSON: {
+            transform(doc, ret) {
+                delete ret.password;
+                delete ret.__v;
+                return ret;
+            },
+        },
+        toObject: {
+            transform(doc, ret) {
+                delete ret.password;
+                delete ret.__v;
+                return ret;
+            },
+        },
     }
 );
+
+userSchema.pre('save', async function () {
+    if (!this.isModified('password')) return;
+    if (BCRYPT_HASH_REGEX.test(this.password)) return;
+
+    const salt = await bcrypt.genSalt(10);
+    this.password = await bcrypt.hash(this.password, salt);
+});
+
+userSchema.methods.comparePassword = async function (candidatePassword) {
+    return bcrypt.compare(candidatePassword, this.password);
+};
 
 module.exports = mongoose.model('User', userSchema);

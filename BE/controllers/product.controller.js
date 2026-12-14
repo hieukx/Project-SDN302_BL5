@@ -191,7 +191,10 @@ const deleteProduct = async (req, res, next) => {
       return res.status(404).json({ message: "Không tìm thấy sản phẩm" });
     }
 
-    await Cart.updateMany({}, { $pull: { items: { product: product._id } } });
+    await Cart.updateMany(
+      { "items.product": product._id },
+      { $pull: { items: { product: product._id } }, $inc: { __v: 1 } },
+    );
 
     return res.status(200).json({
       message: "Xóa sản phẩm thành công",
