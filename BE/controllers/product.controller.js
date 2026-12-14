@@ -27,7 +27,7 @@ const getProduct = async (req, res, next) => {
       limit = 10,
     } = req.query;
 
-    const filter = {};
+    const filter = { isDeleted: { $ne: true } };
 
     if (category) {
       filter.category = category;
