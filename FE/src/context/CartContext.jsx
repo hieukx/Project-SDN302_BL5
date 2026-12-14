@@ -43,10 +43,21 @@ export function CartProvider({ children }) {
           image: product.images?.[0] || '',
           size: selectedSize,
           color: selectedColor,
+          stock: product.stock ?? 0,
           quantity,
         },
       ];
     });
+  };
+
+  const updateQuantity = (productId, size = '', color = '', quantity = 1) => {
+    setCartItems((prev) =>
+      prev.map((item) =>
+        item.productId === productId && item.size === size && item.color === color
+          ? { ...item, quantity: Math.max(1, quantity) }
+          : item
+      )
+    );
   };
 
   const removeFromCart = (productId, size = '', color = '') => {
@@ -61,13 +72,16 @@ export function CartProvider({ children }) {
   const clearCart = () => setCartItems([]);
 
   const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const totalPrice = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   return (
     <CartContext.Provider
       value={{
         cartItems,
         totalItems,
+        totalPrice,
         addToCart,
+        updateQuantity,
         removeFromCart,
         clearCart,
       }}
