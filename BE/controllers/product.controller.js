@@ -150,7 +150,7 @@ const updateProduct = async (req, res, next) => {
   try {
     const product = await Product.findOne({
       _id: req.params.id,
-      isDeleted: false,
+      isDeleted: { $ne: true },
     });
 
     if (!product) {
