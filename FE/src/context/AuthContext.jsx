@@ -36,6 +36,7 @@ export function AuthProvider({ children }) {
         user,
         token,
         isAuthenticated: Boolean(token),
+        isAdmin: user?.role === 'admin',
         login,
         logout,
       }}
