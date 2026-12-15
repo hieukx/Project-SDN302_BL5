@@ -5,8 +5,8 @@ export const createOrder = async (payload) => {
   return response.data;
 };
 
-export const getMyOrders = async () => {
-  const response = await axiosInstance.get('/orders/my');
+export const getMyOrders = async (params = {}) => {
+  const response = await axiosInstance.get('/orders/my', { params });
   return response.data;
 };
 
