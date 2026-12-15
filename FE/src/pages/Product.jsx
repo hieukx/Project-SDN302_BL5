@@ -13,7 +13,7 @@ import {
 import { useSearchParams } from 'react-router-dom';
 import { getProducts } from '../api/productApi';
 import ProductCard from '../components/ProductCard';
-import { CATEGORY_OPTIONS, normalizeText, SIZE_OPTIONS } from '../utils/format';
+import { CATEGORY_OPTIONS, SIZE_OPTIONS } from '../utils/format';
 
 function Product() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -61,12 +61,14 @@ function Product() {
         const minP = searchParams.get('minPrice');
         const maxP = searchParams.get('maxPrice');
 
+        // Backend đã hỗ trợ keyword + filter + sort + phân trang nên gọi thẳng
         const params = {
-          page: kw ? 1 : currentPage,
-          limit: kw ? 1000 : pageSize,
+          page: currentPage,
+          limit: pageSize,
           sort: searchParams.get('sort') || 'newest',
         };
 
+        if (kw) params.keyword = kw;
         if (cat) params.category = cat;
         if (sz) params.size = sz;
         if (minP) params.minPrice = minP;
@@ -74,34 +76,14 @@ function Product() {
 
         const res = await getProducts(params);
         if (active) {
-          if (kw) {
-            const normalizedKw = normalizeText(kw);
-            const filtered = (res.data || []).filter((item) => {
-              const nameMatch = normalizeText(item.name).includes(normalizedKw);
-              const descMatch = normalizeText(item.description).includes(normalizedKw);
-              return nameMatch || descMatch;
-            });
-            const totalItems = filtered.length;
-            const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-            const safePage = Math.min(currentPage, totalPages);
-            const start = (safePage - 1) * pageSize;
-
-            setProducts(filtered.slice(start, start + pageSize));
-            setPagination({
-              currentPage: safePage,
-              totalPages,
-              totalItems,
-            });
-          } else {
-            setProducts(res.data || []);
-            setPagination(
-              res.pagination || {
-                currentPage: 1,
-                totalPages: 1,
-                totalItems: 0,
-              }
-            );
-          }
+          setProducts(res.data || []);
+          setPagination(
+            res.pagination || {
+              currentPage: 1,
+              totalPages: 1,
+              totalItems: 0,
+            }
+          );
         }
       } catch (err) {
         if (active) {
