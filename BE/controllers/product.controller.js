@@ -1,7 +1,6 @@
 const fs = require("fs");
 const Product = require("../models/product.model");
 const Cart = require("../models/cart.model");
-const mongoose = require("mongoose");
 
 const cleanupUploadedFiles = (files = []) => {
   for (const file of files) {
@@ -104,10 +103,6 @@ const getProduct = async (req, res, next) => {
 
 const getProductById = async (req, res, next) => {
   try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      return res.status(400).json({ message: "ID sản phẩm không hợp lệ" });
-    }
-
     const product = await Product.findOne({
       _id: req.params.id,
       isDeleted: { $ne: true },
@@ -182,7 +177,7 @@ const updateProduct = async (req, res, next) => {
 const deleteProduct = async (req, res, next) => {
   try {
     const product = await Product.findOneAndUpdate(
-      { _id: req.params.id, isDeleted: false },
+      { _id: req.params.id, isDeleted: { $ne: true } },
       { isDeleted: true },
       { new: true },
     );
