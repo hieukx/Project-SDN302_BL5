@@ -38,7 +38,6 @@ async function validateAvailability(cart, productId, size, color, quantity, curr
     }
 }
 
-// Recheck the stock and item quantities if another request saved the cart first.
 async function changeCart(user, change, allowCreate = false) {
     if (allowCreate) await Cart.init();
 

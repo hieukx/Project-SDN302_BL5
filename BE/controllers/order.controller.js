@@ -11,6 +11,7 @@ const ALLOWED_STATUS_TRANSITIONS = {
     cancelled: [],
 };
 
+
 const parsePagination = (query = {}) => {
     if (query.page === undefined && query.limit === undefined) {
         return null;
@@ -24,6 +25,8 @@ const parsePagination = (query = {}) => {
  * Group item quantities by product ID so duplicate products (different size/color)
  * are checked and updated atomically against total product stock.
  */
+
+
 const aggregateQuantitiesByProduct = (items) => {
     const qtyByProduct = new Map();
     for (const item of items) {
@@ -129,7 +132,7 @@ const createOrder = async (req, res, next) => {
         });
     } catch (error) {
         if (decremented.length > 0) {
-            await rollbackStock(decremented).catch(() => {});
+            await rollbackStock(decremented).catch(() => { });
         }
         return next(error);
     }
