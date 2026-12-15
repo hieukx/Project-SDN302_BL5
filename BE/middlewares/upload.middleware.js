@@ -3,9 +3,7 @@ const path = require('path');
 const multer = require('multer');
 
 const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'products');
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
-const MAX_FILES = 5;
+const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
 
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
@@ -14,47 +12,27 @@ const storage = multer.diskStorage({
     },
     filename: (req, file, cb) => {
         const ext = path.extname(file.originalname).toLowerCase();
-        const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-        cb(null, `product-${uniqueSuffix}${ext}`);
+        cb(null, `product-${Date.now()}${ext}`);
     },
 });
 
-const fileFilter = (req, file, cb) => {
-    if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
-        cb(null, true);
-    } else {
-        cb(new Error('Chỉ chấp nhận file ảnh định dạng jpg, jpeg, png, webp, gif'));
-    }
-};
-
-const uploader = multer({
+const upload = multer({
     storage,
-    fileFilter,
-    limits: {
-        fileSize: MAX_FILE_SIZE,
-        files: MAX_FILES,
+    fileFilter: (req, file, cb) => {
+        if (ALLOWED_TYPES.includes(file.mimetype)) return cb(null, true);
+        return cb(new Error('Chỉ chấp nhận file ảnh (jpg, jpeg, png, webp, gif)'));
     },
+    limits: { fileSize: 5 * 1024 * 1024, files: 5 },
 });
 
 const uploadProductImages = (req, res, next) => {
-    if (!req.is('multipart/form-data')) {
-        return next();
-    }
+    if (!req.is('multipart/form-data')) return next();
 
-    uploader.array('images', MAX_FILES)(req, res, (err) => {
-        if (!err) return next();
-
-        if (err instanceof multer.MulterError) {
-            if (err.code === 'LIMIT_FILE_SIZE') {
-                return res.status(400).json({ message: 'Kích thước mỗi ảnh tối đa 5MB' });
-            }
-            if (err.code === 'LIMIT_FILE_COUNT') {
-                return res.status(400).json({ message: `Chỉ được upload tối đa ${MAX_FILES} ảnh` });
-            }
-            return res.status(400).json({ message: `Lỗi upload ảnh: ${err.message}` });
+    upload.array('images', 5)(req, res, (err) => {
+        if (err) {
+            return res.status(400).json({ message: err.message || 'Lỗi upload ảnh' });
         }
-
-        return res.status(400).json({ message: err.message || 'Lỗi upload ảnh' });
+        return next();
     });
 };
 

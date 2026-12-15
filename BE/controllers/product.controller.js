@@ -1,17 +1,5 @@
-const fs = require("fs");
 const Product = require("../models/product.model");
 const Cart = require("../models/cart.model");
-
-const cleanupUploadedFiles = (files = []) => {
-  for (const file of files) {
-    if (file && file.path) {
-      fs.unlink(file.path, () => {});
-    }
-  }
-};
-
-const getUploadedImagePaths = (files = []) =>
-  files.map((file) => `/uploads/products/${file.filename}`);
 
 const getProduct = async (req, res, next) => {
   try {
@@ -122,13 +110,14 @@ const getProductById = async (req, res, next) => {
 };
 const createProduct = async (req, res, next) => {
   try {
-    const uploadedImages = getUploadedImagePaths(req.files);
+    const uploadedImages = (req.files || []).map(
+      (file) => `/uploads/products/${file.filename}`,
+    );
     const bodyImages = Array.isArray(req.body.images) ? req.body.images : [];
-    const images = [...bodyImages, ...uploadedImages];
 
     const product = await Product.create({
       ...req.body,
-      images,
+      images: [...bodyImages, ...uploadedImages],
     });
 
     return res.status(201).json({
@@ -136,7 +125,6 @@ const createProduct = async (req, res, next) => {
       data: product,
     });
   } catch (error) {
-    cleanupUploadedFiles(req.files);
     return next(error);
   }
 };
@@ -149,11 +137,12 @@ const updateProduct = async (req, res, next) => {
     });
 
     if (!product) {
-      cleanupUploadedFiles(req.files);
       return res.status(404).json({ message: "Không tìm thấy sản phẩm" });
     }
 
-    const uploadedImages = getUploadedImagePaths(req.files);
+    const uploadedImages = (req.files || []).map(
+      (file) => `/uploads/products/${file.filename}`,
+    );
     const updateData = { ...req.body };
 
     if (uploadedImages.length > 0) {
@@ -169,7 +158,6 @@ const updateProduct = async (req, res, next) => {
       data: product,
     });
   } catch (error) {
-    cleanupUploadedFiles(req.files);
     return next(error);
   }
 };
