@@ -42,7 +42,7 @@ const createOrder = async (req, res, next) => {
         const productIds = [...new Set(cart.items.map((item) => String(item.product)))];
         const products = await Product.find({
             _id: { $in: productIds },
-            isDeleted: false,
+            isDeleted: { $ne: true },
         });
         const productMap = new Map(products.map((p) => [String(p._id), p]));
 
@@ -68,7 +68,7 @@ const createOrder = async (req, res, next) => {
         const qtyByProduct = aggregateQuantitiesByProduct(cart.items);
         for (const [productId, totalQty] of qtyByProduct.entries()) {
             const updated = await Product.findOneAndUpdate(
-                { _id: productId, isDeleted: false, stock: { $gte: totalQty } },
+                { _id: productId, isDeleted: { $ne: true }, stock: { $gte: totalQty } },
                 { $inc: { stock: -totalQty } },
                 { new: true }
             );
