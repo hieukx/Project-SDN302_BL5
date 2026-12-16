@@ -7,20 +7,24 @@ const userSchema = new mongoose.Schema(
     {
         name: {
             type: String,
-            required: [true, 'Name is required'],
+            required: [true, 'Họ tên là bắt buộc'],
             trim: true,
+            minlength: [2, 'Họ tên tối thiểu 2 ký tự'],
+            maxlength: [100, 'Họ tên tối đa 100 ký tự'],
         },
         email: {
             type: String,
-            required: [true, 'Email is required'],
+            required: [true, 'Email là bắt buộc'],
             unique: true,
             lowercase: true,
             trim: true,
+            maxlength: [255, 'Email tối đa 255 ký tự'],
+            match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Định dạng email không hợp lệ'],
         },
         password: {
             type: String,
-            required: [true, 'Password is required'],
-            minlength: [6, 'Password must be at least 6 characters'],
+            required: [true, 'Mật khẩu là bắt buộc'],
+            minlength: [6, 'Mật khẩu phải có ít nhất 6 ký tự'],
         },
         role: {
             type: String,
@@ -31,11 +35,16 @@ const userSchema = new mongoose.Schema(
             type: String,
             trim: true,
             default: '',
+            validate: {
+                validator: (v) => !v || /^(0|\+84)[0-9]{8,10}$/.test(v),
+                message: 'Số điện thoại không hợp lệ',
+            },
         },
         address: {
             type: String,
             trim: true,
             default: '',
+            maxlength: [300, 'Địa chỉ tối đa 300 ký tự'],
         },
     },
     {
