@@ -1,35 +1,16 @@
-const Joi = require('joi');
 const mongoose = require('mongoose');
 
 const CATEGORIES = ['ao', 'quan', 'vay', 'phu-kien'];
 
-const toArray = (val) => {
-    if (Array.isArray(val)) return val.map((v) => String(v).trim()).filter(Boolean);
-    if (typeof val === 'string') return val.split(',').map((v) => v.trim()).filter(Boolean);
-    return val;
+const toArray = (value) => {
+    if (Array.isArray(value)) {
+        return value.map((item) => String(item).trim()).filter(Boolean);
+    }
+    if (typeof value === 'string') {
+        return value.split(',').map((item) => item.trim()).filter(Boolean);
+    }
+    return [];
 };
-
-const createSchema = Joi.object({
-    name: Joi.string().trim().min(2).max(200).required(),
-    description: Joi.string().trim().allow('').default(''),
-    price: Joi.number().min(0).required(),
-    category: Joi.string().valid(...CATEGORIES).required(),
-    stock: Joi.number().integer().min(0).required(),
-    sizes: Joi.array().items(Joi.string().trim()).default([]),
-    colors: Joi.array().items(Joi.string().trim()).default([]),
-    images: Joi.array().items(Joi.string().trim()).default([]),
-});
-
-const updateSchema = Joi.object({
-    name: Joi.string().trim().min(2).max(200),
-    description: Joi.string().trim().allow(''),
-    price: Joi.number().min(0),
-    category: Joi.string().valid(...CATEGORIES),
-    stock: Joi.number().integer().min(0),
-    sizes: Joi.array().items(Joi.string().trim()),
-    colors: Joi.array().items(Joi.string().trim()),
-    images: Joi.array().items(Joi.string().trim()),
-});
 
 const validateObjectId = (req, res, next) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
@@ -38,27 +19,90 @@ const validateObjectId = (req, res, next) => {
     return next();
 };
 
-const validate = (schema) => (req, res, next) => {
-    const body = { ...req.body };
-    if (body.sizes !== undefined) body.sizes = toArray(body.sizes);
-    if (body.colors !== undefined) body.colors = toArray(body.colors);
-    if (body.images !== undefined) body.images = toArray(body.images);
+const validateCreateProduct = (req, res, next) => {
+    const { name, description, price, category, stock, sizes, colors, images } = req.body || {};
+    const errors = {};
 
-    const { error, value } = schema.validate(body, { abortEarly: false, stripUnknown: true });
-    if (error) {
-        const errors = {};
-        for (const item of error.details) {
-            errors[item.path[0] || 'body'] = item.message;
-        }
+    if (!name || String(name).trim().length < 2) {
+        errors.name = 'Tên sản phẩm phải từ 2 ký tự trở lên';
+    }
+    if (price === undefined || price === '' || isNaN(Number(price)) || Number(price) < 0) {
+        errors.price = 'Giá sản phẩm phải là số >= 0';
+    }
+    if (!CATEGORIES.includes(category)) {
+        errors.category = 'Danh mục phải là ao, quan, vay hoặc phu-kien';
+    }
+    if (stock === undefined || stock === '' || !Number.isInteger(Number(stock)) || Number(stock) < 0) {
+        errors.stock = 'Tồn kho phải là số nguyên >= 0';
+    }
+
+    if (Object.keys(errors).length > 0) {
         return res.status(400).json({ message: 'Dữ liệu sản phẩm không hợp lệ', errors });
     }
 
-    req.body = value;
+    req.body = {
+        name: String(name).trim(),
+        description: description ? String(description).trim() : '',
+        price: Number(price),
+        category,
+        stock: Number(stock),
+        sizes: toArray(sizes),
+        colors: toArray(colors),
+        images: toArray(images),
+    };
+    return next();
+};
+
+const validateUpdateProduct = (req, res, next) => {
+    const { name, description, price, category, stock, sizes, colors, images } = req.body || {};
+    const errors = {};
+    const data = {};
+
+    if (name !== undefined) {
+        if (String(name).trim().length < 2) {
+            errors.name = 'Tên sản phẩm phải từ 2 ký tự trở lên';
+        } else {
+            data.name = String(name).trim();
+        }
+    }
+    if (description !== undefined) {
+        data.description = String(description).trim();
+    }
+    if (price !== undefined) {
+        if (price === '' || isNaN(Number(price)) || Number(price) < 0) {
+            errors.price = 'Giá sản phẩm phải là số >= 0';
+        } else {
+            data.price = Number(price);
+        }
+    }
+    if (category !== undefined) {
+        if (!CATEGORIES.includes(category)) {
+            errors.category = 'Danh mục phải là ao, quan, vay hoặc phu-kien';
+        } else {
+            data.category = category;
+        }
+    }
+    if (stock !== undefined) {
+        if (stock === '' || !Number.isInteger(Number(stock)) || Number(stock) < 0) {
+            errors.stock = 'Tồn kho phải là số nguyên >= 0';
+        } else {
+            data.stock = Number(stock);
+        }
+    }
+    if (sizes !== undefined) data.sizes = toArray(sizes);
+    if (colors !== undefined) data.colors = toArray(colors);
+    if (images !== undefined) data.images = toArray(images);
+
+    if (Object.keys(errors).length > 0) {
+        return res.status(400).json({ message: 'Dữ liệu sản phẩm không hợp lệ', errors });
+    }
+
+    req.body = data;
     return next();
 };
 
 module.exports = {
     validateObjectId,
-    validateCreateProduct: validate(createSchema),
-    validateUpdateProduct: validate(updateSchema),
+    validateCreateProduct,
+    validateUpdateProduct,
 };
