@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Card, Container, Spinner, Table } from 'react-bootstrap';
+import { Alert, Badge, Card, Container, Pagination, Spinner, Table } from 'react-bootstrap';
+import { useLocation } from 'react-router-dom';
 import { getMyOrders } from '../api/orderApi';
 import { formatDateTime, formatPrice, getOrderStatus } from '../utils/format';
 
 function OrderHistory() {
+  const location = useLocation();
   const [orders, setOrders] = useState([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [showOrderSuccess, setShowOrderSuccess] = useState(Boolean(location.state?.ordered));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -14,8 +19,11 @@ function OrderHistory() {
       try {
         setLoading(true);
         setError('');
-        const res = await getMyOrders();
-        if (active) setOrders(res.data || []);
+        const res = await getMyOrders({ page, limit: 10 });
+        if (active) {
+          setOrders(res.data || []);
+          setTotalPages(res.pagination?.totalPages || 1);
+        }
       } catch (err) {
         if (active) setError(err.response?.data?.message || 'Không thể tải đơn hàng.');
       } finally {
@@ -26,7 +34,7 @@ function OrderHistory() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [page]);
 
   if (loading) {
     return (
@@ -39,6 +47,15 @@ function OrderHistory() {
   return (
     <Container className="py-4">
       <h1 className="h3 fw-bold mb-4">Đơn hàng của tôi</h1>
+      {showOrderSuccess && (
+        <Alert
+          variant="success"
+          dismissible
+          onClose={() => setShowOrderSuccess(false)}
+        >
+          Đặt hàng thành công! Đơn hàng của bạn đang chờ xử lý.
+        </Alert>
+      )}
       {error && <Alert variant="danger">{error}</Alert>}
       {!error && orders.length === 0 && <Alert variant="info">Bạn chưa có đơn hàng nào.</Alert>}
 
@@ -87,6 +104,26 @@ function OrderHistory() {
           </Card>
         );
       })}
+
+      {totalPages > 1 && (
+        <div className="d-flex justify-content-center mt-4">
+          <Pagination>
+            <Pagination.Prev
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            />
+            {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((p) => (
+              <Pagination.Item key={p} active={p === page} onClick={() => setPage(p)}>
+                {p}
+              </Pagination.Item>
+            ))}
+            <Pagination.Next
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            />
+          </Pagination>
+        </div>
+      )}
     </Container>
   );
 }

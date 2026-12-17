@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Container, Form, ListGroup, Row } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { createOrder } from '../api/orderApi';
@@ -18,16 +18,33 @@ function Checkout() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const hasUnavailableItem = items.some((item) => !item.product);
+
+  useEffect(() => {
+    if (!user) return;
+    setForm((prev) => ({
+      shippingAddress: prev.shippingAddress || user.address || '',
+      phone: prev.phone || user.phone || '',
+    }));
+  }, [user]);
+
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (hasUnavailableItem) {
+      setError('Giỏ hàng có sản phẩm đã ngừng bán. Vui lòng xóa khỏi giỏ trước khi đặt hàng.');
+      return;
+    }
     try {
       setLoading(true);
       setError('');
-      await createOrder(form);
+      await createOrder({
+        shippingAddress: form.shippingAddress.trim(),
+        phone: form.phone.trim(),
+      });
       reloadCart();
       navigate('/orders', { replace: true, state: { ordered: true } });
     } catch (err) {
@@ -57,6 +74,15 @@ function Checkout() {
           <Card className="shadow-sm">
             <Card.Header className="bg-white fw-bold">Thông tin giao hàng</Card.Header>
             <Card.Body>
+              {hasUnavailableItem && (
+                <Alert variant="warning">
+                  Giỏ hàng có sản phẩm đã ngừng bán. Vui lòng{' '}
+                  <Alert.Link as={Link} to="/cart">
+                    quay lại giỏ hàng
+                  </Alert.Link>{' '}
+                  để xóa trước khi đặt hàng.
+                </Alert>
+              )}
               {error && <Alert variant="danger">{error}</Alert>}
               <Form onSubmit={handleSubmit}>
                 <Form.Group className="mb-3" controlId="checkoutAddress">
@@ -83,7 +109,12 @@ function Checkout() {
                     required
                   />
                 </Form.Group>
-                <Button type="submit" variant="primary" size="lg" disabled={loading}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  disabled={loading || hasUnavailableItem}
+                >
                   {loading ? 'Đang đặt hàng...' : 'Xác nhận đặt hàng'}
                 </Button>
               </Form>

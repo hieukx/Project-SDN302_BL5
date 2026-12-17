@@ -2,12 +2,29 @@ const Order = require('../models/order.model');
 const Cart = require('../models/cart.model');
 const Product = require('../models/product.model');
 
+const VALID_ORDER_STATUSES = ['pending', 'shipping', 'completed', 'cancelled'];
+
 const ALLOWED_STATUS_TRANSITIONS = {
     pending: ['shipping', 'cancelled'],
     shipping: ['completed', 'cancelled'],
     completed: [],
     cancelled: [],
 };
+
+
+const parsePagination = (query = {}) => {
+    if (query.page === undefined && query.limit === undefined) {
+        return null;
+    }
+    const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(query.limit, 10) || 10));
+    return { page, limit, skip: (page - 1) * limit };
+};
+
+/**
+ * Group item quantities by product ID so duplicate products (different size/color)
+ * are checked and updated atomically against total product stock.
+ */
 
 
 const aggregateQuantitiesByProduct = (items) => {
@@ -124,11 +141,31 @@ const createOrder = async (req, res, next) => {
 const getMyOrders = async (req, res, next) => {
     try {
         const userId = req.user._id || req.user.id;
-        const orders = await Order.find({ user: userId }).sort({ createdAt: -1 });
+        const filter = { user: userId };
+        const paging = parsePagination(req.query);
+
+        if (!paging) {
+            const orders = await Order.find(filter).sort({ createdAt: -1 });
+            return res.status(200).json({
+                message: 'Lấy danh sách đơn hàng của bạn thành công',
+                data: orders,
+            });
+        }
+
+        const [orders, total] = await Promise.all([
+            Order.find(filter).sort({ createdAt: -1 }).skip(paging.skip).limit(paging.limit),
+            Order.countDocuments(filter),
+        ]);
 
         return res.status(200).json({
             message: 'Lấy danh sách đơn hàng của bạn thành công',
             data: orders,
+            pagination: {
+                page: paging.page,
+                limit: paging.limit,
+                total,
+                totalPages: Math.max(1, Math.ceil(total / paging.limit)),
+            },
         });
     } catch (error) {
         return next(error);
@@ -139,16 +176,44 @@ const getAllOrders = async (req, res, next) => {
     try {
         const filter = {};
         if (req.query.status) {
+            if (!VALID_ORDER_STATUSES.includes(req.query.status)) {
+                return res.status(400).json({
+                    message: `Trạng thái lọc phải thuộc: ${VALID_ORDER_STATUSES.join(', ')}`,
+                });
+            }
             filter.status = req.query.status;
         }
 
-        const orders = await Order.find(filter)
-            .populate('user', 'name email phone')
-            .sort({ createdAt: -1 });
+        const paging = parsePagination(req.query);
+        if (!paging) {
+            const orders = await Order.find(filter)
+                .populate('user', 'name email phone')
+                .sort({ createdAt: -1 });
+
+            return res.status(200).json({
+                message: 'Lấy danh sách tất cả đơn hàng thành công',
+                data: orders,
+            });
+        }
+
+        const [orders, total] = await Promise.all([
+            Order.find(filter)
+                .populate('user', 'name email phone')
+                .sort({ createdAt: -1 })
+                .skip(paging.skip)
+                .limit(paging.limit),
+            Order.countDocuments(filter),
+        ]);
 
         return res.status(200).json({
             message: 'Lấy danh sách tất cả đơn hàng thành công',
             data: orders,
+            pagination: {
+                page: paging.page,
+                limit: paging.limit,
+                total,
+                totalPages: Math.max(1, Math.ceil(total / paging.limit)),
+            },
         });
     } catch (error) {
         return next(error);
@@ -175,8 +240,20 @@ const updateOrderStatus = async (req, res, next) => {
             });
         }
 
+        const updatedOrder = await Order.findOneAndUpdate(
+            { _id: req.params.id, status: order.status },
+            { $set: { status: nextStatus } },
+            { new: true }
+        );
+
+        if (!updatedOrder) {
+            return res.status(409).json({
+                message: 'Trạng thái đơn hàng vừa được thay đổi, vui lòng thử lại',
+            });
+        }
+
         if (nextStatus === 'cancelled') {
-            const qtyByProduct = aggregateQuantitiesByProduct(order.items);
+            const qtyByProduct = aggregateQuantitiesByProduct(updatedOrder.items);
             await Promise.all(
                 Array.from(qtyByProduct.entries()).map(([productId, quantity]) =>
                     Product.updateOne({ _id: productId }, { $inc: { stock: quantity } })
@@ -184,12 +261,9 @@ const updateOrderStatus = async (req, res, next) => {
             );
         }
 
-        order.status = nextStatus;
-        await order.save();
-
         return res.status(200).json({
             message: 'Cập nhật trạng thái đơn hàng thành công',
-            data: order,
+            data: updatedOrder,
         });
     } catch (error) {
         return next(error);

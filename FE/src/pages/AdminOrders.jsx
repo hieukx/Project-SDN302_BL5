@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Container, Form, Spinner } from 'react-bootstrap';
+import { Alert, Badge, Button, Card, Container, Form, Pagination, Spinner } from 'react-bootstrap';
 import { getAllOrders, updateOrderStatus } from '../api/orderApi';
 import {
   formatDateTime,
@@ -12,6 +12,8 @@ import {
 function AdminOrders() {
   const [orders, setOrders] = useState([]);
   const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -21,15 +23,20 @@ function AdminOrders() {
     try {
       setLoading(true);
       setError('');
-      const params = statusFilter ? { status: statusFilter } : {};
+      const params = {
+        page,
+        limit: 10,
+        ...(statusFilter ? { status: statusFilter } : {}),
+      };
       const res = await getAllOrders(params);
       setOrders(res.data || []);
+      setTotalPages(res.pagination?.totalPages || 1);
     } catch (err) {
       setError(err.response?.data?.message || 'Không thể tải danh sách đơn hàng.');
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, page]);
 
   useEffect(() => {
     fetchOrders();
@@ -49,7 +56,9 @@ function AdminOrders() {
       const res = await updateOrderStatus(order._id, nextStatus);
       const updated = res.data;
       setOrders((prev) =>
-        prev.map((item) => (item._id === order._id ? { ...item, status: updated.status } : item))
+        statusFilter && updated.status !== statusFilter
+          ? prev.filter((item) => item._id !== order._id)
+          : prev.map((item) => (item._id === order._id ? { ...item, status: updated.status } : item))
       );
       setNotice(`Đã cập nhật đơn #${order._id.slice(-6)} sang "${getOrderStatus(nextStatus).label}".`);
     } catch (err) {
@@ -66,7 +75,10 @@ function AdminOrders() {
         <Form.Select
           style={{ maxWidth: '220px' }}
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
         >
           <option value="">Tất cả trạng thái</option>
           {ORDER_STATUS_OPTIONS.map((s) => (
@@ -142,6 +154,26 @@ function AdminOrders() {
             </Card>
           );
         })
+      )}
+
+      {!loading && totalPages > 1 && (
+        <div className="d-flex justify-content-center mt-4">
+          <Pagination>
+            <Pagination.Prev
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            />
+            {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((p) => (
+              <Pagination.Item key={p} active={p === page} onClick={() => setPage(p)}>
+                {p}
+              </Pagination.Item>
+            ))}
+            <Pagination.Next
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            />
+          </Pagination>
+        </div>
       )}
     </Container>
   );
